@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>نمو أطفالي</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700&family=Tajawal:wght@400;500;700&display=swap">
+<style>
+/* layout: add form, child cards, 0–18 growth ruler on each, stage guide below */
+:root{--bg:#f1f6f4;--card:#ffffff;--fg:#14302b;--mute:#557069;--line:#cfe0da;--accent:#0f766e;--on:#ffffff;--sun:#f2b62c;--soft:#e2f0ec;--bad:#b4232f;
+--head:"Baloo Bhaijaan 2","Tajawal",system-ui,sans-serif;--body:"Tajawal",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1b19;--card:#152724;--fg:#e4f1ed;--mute:#9bb8b0;--line:#2a443e;--accent:#4fd1c0;--on:#08201c;--sun:#f5c452;--soft:#1d3531;--bad:#ff8b93;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1b19;--card:#152724;--fg:#e4f1ed;--mute:#9bb8b0;--line:#2a443e;--accent:#4fd1c0;--on:#08201c;--sun:#f5c452;--soft:#1d3531;--bad:#ff8b93;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.7 var(--body);direction:rtl}
+main{max-width:640px;margin:auto;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--head);margin:0;line-height:1.35}
+h1{font-size:2rem;color:var(--accent)}h2{font-size:1.35rem}h3{font-size:1.05rem}
+p{margin:0}.mute{color:var(--mute);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px}
+form.card{flex-direction:row;flex-wrap:wrap;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;flex:1 1 150px;min-width:0;font-weight:500}
+input,select,button{font:inherit;color:inherit;border-radius:9px;border:1px solid var(--line);background:var(--card);padding:8px 12px;min-height:44px;min-width:0}
+button{cursor:pointer}.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.55}:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.age{font-family:var(--head);font-size:1.5rem;color:var(--accent)}
+.ruler{position:relative;height:34px;margin:6px 9px 0;direction:rtl}
+.ruler i{position:absolute;bottom:14px;width:1px;height:8px;background:var(--mute)}
+.ruler i.big{height:14px}.ruler small{position:absolute;bottom:-4px;transform:translateX(50%);font-size:.7rem;color:var(--mute)}
+.ruler .base{position:absolute;bottom:14px;inset-inline:0;height:2px;background:var(--line)}
+.ruler b{position:absolute;bottom:8px;width:16px;height:16px;border-radius:50%;background:var(--sun);border:3px solid var(--card);transform:translateX(50%)}
+.tip{background:var(--soft);border-radius:10px;padding:10px 14px}
+dl{margin:0;display:flex;flex-direction:column;gap:10px}dt{font-weight:700;color:var(--accent)}dd{margin:0}
+summary{cursor:pointer;font-weight:700;min-height:32px}details[open] summary{margin-bottom:10px}
+.link{border:0;background:none;color:var(--mute);padding:4px 8px;text-decoration:underline}
+.danger{color:var(--bad)}
+</style>
+</head>
+<body style="margin:0">
+<main>
+<header><h1>نمو أطفالي</h1><p class="mute" id="today"></p></header>
+<form class="card" id="form">
+<label>اسم الطفل<input id="name" required maxlength="40" autocomplete="off"></label>
+<label>تاريخ الميلاد<input id="birth" type="date" required></label>
+<button class="primary" id="add" disabled>جارٍ التحميل…</button>
+<p class="mute danger" id="err" role="alert" style="flex-basis:100%" hidden></p>
+</form>
+<p class="mute" id="where"></p>
+<section id="kids" style="display:flex;flex-direction:column;gap:16px"></section>
+<section class="card">
+<h2>تصفّح المراحل</h2>
+<label style="flex:none">اختر المرحلة العمرية<select id="pick"></select></label>
+<div id="guide"></div>
+</section>
+<p class="mute">إرشادات عامة للتوعية، ولا تغني عن طبيب الأطفال. لكل طفل وتيرة نموه، فإن لاحظت تأخراً أو فقد مهارة كان يتقنها فراجع الطبيب. التطعيمات حسب جدول بلدك.</p>
+</main>
+<script>
+const S=[
+[0,"من الولادة إلى 3 أشهر",["الرضاعة الطبيعية عند الطلب هي الأفضل، أو الحليب الصناعي المناسب. لا ماء ولا أعشاب. اسأل الطبيب عن فيتامين د.","14–17 ساعة على فترات. ينام على ظهره، على سطح مستوٍ خالٍ من الوسائد.","وقت على البطن وهو مستيقظ وتحت نظرك، والنظر إلى وجهك.","يبتسم ويتابع بعينيه ويبدأ برفع رأسه.","لا تهزّه أبداً. حرارة 38° أو أكثر في هذا العمر تستدعي الطبيب فوراً."],["كلّمه وأنت تغيّر له، فهو يتعلم من صوتك.","ضعه على بطنه دقائق قليلة وهو مستيقظ.","احمله ولامس بشرتك بشرته.","أرِه وجهك عن قرب وابتسم."]],
+[3,"من 3 إلى 6 أشهر",["الحليب وحده يكفي حتى قرابة 6 أشهر.","12–16 ساعة مع القيلولات. ينام على ظهره.","خشخيشة وألعاب يمسكها، والقراءة له.","يضحك ويمدّ يده للأشياء ويبدأ بالتقلّب.","لا تتركه وحده على سرير أو طاولة. أبعد الأشياء الصغيرة."],["قلّد أصواته وانتظر ردّه.","اقرأ له كتاباً مصوّراً.","قرّب لعبة ليمدّ يده إليها.","غنِّ له أغنية قبل النوم."]],
+[6,"من 6 إلى 12 شهراً",["ابدأ الطعام المهروس قرابة 6 أشهر مع استمرار الرضاعة، وقدّم أغذية غنية بالحديد. لا عسل ولا ملح أو سكر مضاف.","12–16 ساعة مع القيلولات.","الغمّيضة، ومكعبات، وحبو في مكان آمن. تجنّب الشاشات.","يجلس ويحبو ويناغي ويستجيب لاسمه.","غطِّ المقابس، وأبعد الأدوية والمنظفات، وراقبه أثناء الأكل."],["العب معه لعبة إخفاء الوجه.","سمِّ له ما تراه حولكما.","قدّم طعاماً جديداً واحداً وراقب تقبّله.","ضع لعبة بعيدة قليلاً ليحبو إليها."]],
+[12,"من سنة إلى سنتين",["طعام العائلة مقطّعاً صغيراً، وماء، وحليب. تجنّب السكر المضاف. ابدأ تنظيف الأسنان وزر طبيب الأسنان.","11–14 ساعة.","المشي والدفع والسحب، وتركيب الأشكال. الأفضل بلا شاشات.","يمشي ويقول كلمات ويشير لما يريد.","لا مكسرات كاملة ولا حبات عنب كاملة. ثبّت الأثاث وأقفل النوافذ."],["اطلب منه أن يشير إلى أنفه وعينه.","دعه يأكل بالملعقة وإن اتسخ المكان.","اقرأا معاً وسمِّيا الصور.","امشيا معاً خارج البيت."]],
+[24,"من سنتين إلى 3 سنوات",["ثلاث وجبات ووجبتان خفيفتان من الخضار والفاكهة. قلّل العصير.","11–14 ساعة.","الجري والرسم واللعب التخيّلي. الشاشة ساعة يومياً كحد أقصى.","يكوّن جملاً قصيرة، ويبدأ التدرّب على الحمّام حين يكون مستعداً.","راقبه قرب الماء والطريق. لا مكسرات كاملة."],["خيّره بين شيئين ليتعلم القرار.","سمِّ مشاعره: «أنت غاضب».","دعه يساعد في جمع ألعابه.","ارسما معاً."]],
+[36,"من 3 إلى 5 سنوات",["أطعمة متنوعة دون إجبار. الماء هو الشراب الأساسي.","10–13 ساعة.","لعب حركي يومي، وقصص، وقص ولصق. الشاشة ساعة كحد أقصى.","يسأل كثيراً، ويلبس بمساعدة قليلة، ويشارك الأطفال.","علّمه اسمه الكامل، وأن جسمه له خصوصية. مقعد سيارة مناسب."],["اسأله: ماذا أعجبك اليوم؟","اقرأ قصة ودعه يتوقع النهاية.","أعطه مهمة صغيرة كترتيب المائدة.","العبا لعبة فيها انتظار الدور."]],
+[72,"من 6 إلى 8 سنوات",["فطور يومي، وخضار وفاكهة، وحلويات ومشروبات غازية أقل.","9–12 ساعة.","ساعة حركة على الأقل يومياً، وقراءة، وألعاب جماعية.","يقرأ ويكتب ويكوّن صداقات.","خوذة للدراجة، وتعليم السباحة وقواعد عبور الطريق."],["اقرأا معاً ربع ساعة.","امدح جهده لا ذكاءه.","اتفقا على وقت واضح للشاشة.","دعه يحضّر حقيبته بنفسه."]],
+[108,"من 9 إلى 12 سنة",["أغذية غنية بالكالسيوم والحديد. تحدّثا عن الأكل الصحي دون التعليق على الوزن.","9–12 ساعة، والأجهزة خارج غرفة النوم.","رياضة يحبها، وهواية، ومسؤوليات منزلية.","ينظّم وقته ويهتم برأي أصدقائه.","حدّثه عن أمان الإنترنت، وعن تغيّرات البلوغ قبل أن تبدأ."],["اسأله عن أصدقائه واستمع دون مقاطعة.","أشركه في إعداد وجبة.","علّمه إدارة مصروف صغير.","راجعا معاً إعدادات الخصوصية."]],
+[156,"من 13 إلى 17 سنة",["وجبات منتظمة، وكالسيوم وحديد. تجنّب مشروبات الطاقة.","8–10 ساعات.","ساعة حركة يومياً، وتطوّع أو مهارة جديدة.","يبحث عن استقلاليته ويكوّن هويته.","تحدّثا عن التدخين والقيادة والإنترنت. انتبه لتغيّر المزاج المستمر واطلب المساعدة."],["خصّص وقتاً معه بلا هواتف.","اسأل عن رأيه في قرار يخص العائلة.","استمع أولاً ثم انصح.","ثق به في مسؤولية جديدة."]]
+];
+const H=["الغذاء","النوم","اللعب والنشاط","مهارات المرحلة","الأمان"];
+const $=id=>document.getElementById(id);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const parse=s=>{const[y,m,d]=s.split("-").map(Number);return Date.UTC(y,m-1,d)};
+const todayUTC=()=>{const n=new Date();return Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())};
+function addMonths(t,n){const d=new Date(t),y=d.getUTCFullYear(),m=d.getUTCMonth()+n;const last=new Date(Date.UTC(y,m+1,0)).getUTCDate();return Date.UTC(y,m,Math.min(d.getUTCDate(),last))}
+function age(b,t){const a=new Date(b),z=new Date(t);let m=(z.getUTCFullYear()-a.getUTCFullYear())*12+z.getUTCMonth()-a.getUTCMonth();if(addMonths(b,m)>t)m--;return{months:m,y:Math.floor(m/12),m:m%12,d:Math.round((t-addMonths(b,m))/864e5),total:Math.round((t-b)/864e5)}}
+function unit(n,one,two,few,many){if(n===1)return one;if(n===2)return two;const r=n%100;return n+" "+(r>=3&&r<=10?few:r>=11?many:one.split(" ")[0])}
+const yrs=n=>unit(n,"سنة","سنتان","سنوات","سنة"),mos=n=>unit(n,"شهر","شهران","أشهر","شهراً"),dys=n=>unit(n,"يوم","يومان","أيام","يوماً");
+const ageText=a=>[a.y&&yrs(a.y),a.m&&mos(a.m),a.d&&dys(a.d)].filter(Boolean).join(" و")||"وُلد اليوم";
+const stageOf=m=>{let i=0;S.forEach((s,k)=>{if(m>=s[0])i=k});return i};
+function guideEl(i){const dl=el("dl");S[i][2].forEach((v,k)=>{const d=el("div");d.append(el("dt",null,H[k]),el("dd",null,v));dl.append(d)});return dl}
+function ruler(months){const r=el("div","ruler");r.setAttribute("aria-hidden","true");r.append(el("span","base"));for(let y=0;y<=18;y++){const t=el("i",y%3?"":"big");t.style.right=y/18*100+"%";r.append(t);if(y%3===0){const s=el("small",null,y);s.style.right=y/18*100+"%";r.append(s)}}const b=el("b");b.style.right=Math.min(months/216,1)*100+"%";r.append(b);return r}
+let kids=[],store=null,loaded=false,open=new Set(),confirming=null;
+function render(){
+  const t=todayUTC();
+  $("today").textContent="اليوم "+new Intl.DateTimeFormat("ar-u-nu-latn",{weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date());
+  const n=new Date();$("birth").max=new Date(t).toISOString().slice(0,10);
+  const box=$("kids");box.textContent="";
+  if(!kids.length){box.append(el("p","card mute",loaded?"أضف طفلك الأول بالاسم وتاريخ الميلاد، وسيظهر هنا عمره اليوم وما ينفعه.":"جارٍ تحميل بيانات أطفالك…"));return}
+  [...kids].sort((a,b)=>a.birth.localeCompare(b.birth)).forEach(k=>{
+    const b=parse(k.birth),a=age(b,t),c=el("article","card");
+    if(a.total<0)return;
+    let next=Math.floor(a.months/12)+1,nd=addMonths(b,next*12);const isBday=a.months>0&&a.m===0&&a.d===0&&a.months%12===0;
+    const top=el("div","row");top.append(el("h2",null,k.name),el("span","mute",dys(a.total).replace(/^يوم$/,"يوم واحد")+" منذ الولادة"));
+    c.append(top,el("div","age",ageText(a)),ruler(a.months),el("p","mute",isBday?"🎂 اليوم عيد ميلاده!":"بعد "+dys(Math.round((nd-t)/864e5))+" يبلغ "+yrs(next)));
+    if(a.y>=18)c.append(el("p","tip","بلغ 18 عاماً. الإرشادات هنا تغطي مرحلة الطفولة فقط."));
+    else{const i=stageOf(a.months),tips=S[i][3];
+      const tip=el("p","tip");tip.append(el("strong",null,"فكرة اليوم: "),tips[Math.floor(t/864e5)%tips.length]);c.append(tip);
+      const d=el("details");d.open=open.has(k.id);d.append(el("summary",null,"ما ينفعه الآن ("+S[i][1]+")"),guideEl(i));d.ontoggle=()=>d.open?open.add(k.id):open.delete(k.id);c.append(d)}
+    const acts=el("div","row");acts.style.justifyContent="flex-end";
+    const del=el("button","link"+(confirming===k.id?" danger":""),confirming===k.id?"تأكيد الحذف":"حذف");
+    del.onclick=async()=>{if(confirming!==k.id){confirming=k.id;render();return}confirming=null;try{await store.remove(k.id)}catch(e){fail("تعذّر الحذف. حاول مرة أخرى.")}};
+    acts.append(del);
+    if(confirming===k.id){const no=el("button","link","إلغاء");no.onclick=()=>{confirming=null;render()};acts.append(no)}
+    c.append(acts);box.append(c)});
+}
+function fail(m){$("err").textContent=m;$("err").hidden=!m}
+function ready(s,note){store=s;$("where").textContent=note;$("add").disabled=false;$("add").textContent="إضافة"}
+function useLocal(){
+  const KEY="kids-v1";try{kids=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+  const save=next=>{kids=next;try{localStorage.setItem(KEY,JSON.stringify(kids))}catch(e){fail("المتصفح يمنع الحفظ، وستضيع البيانات عند إغلاق الصفحة.")}render()};
+  loaded=true;ready({put:async(id,v)=>save([...kids,{id,...v}]),remove:async id=>save(kids.filter(k=>k.id!==id))},"البيانات محفوظة على هذا الجهاز فقط.");render()
+}
+async function boot(){
+  render();
+  if(!window.claude?.use)return useLocal();
+  let done=false;const timer=setTimeout(()=>{done=true;useLocal()},10000);
+  try{
+    const[db,user]=await Promise.all([claude.use("db"),claude.use("user")]);const uid=db&&user?await user.id():null;
+    if(done)return;clearTimeout(timer);done=true;
+    if(!uid)return useLocal();
+    const col=db.collection("data/users/"+uid);
+    ready({put:(id,v)=>col.doc(id).set(v),remove:id=>col.doc(id).delete()},"البيانات محفوظة في حسابك وخاصة بك.");
+    col.onSnapshot(q=>{kids=q.docs.map(d=>({...d.data(),id:d.id})).filter(k=>typeof k.name==="string"&&/^\d{4}-\d\d-\d\d$/.test(k.birth));loaded=true;render()},()=>fail("تعذّر تحميل البيانات. أعد فتح الصفحة."))
+  }catch(e){if(!done){clearTimeout(timer);done=true;useLocal()}}
+}
+$("form").onsubmit=async e=>{
+  e.preventDefault();fail("");
+  const name=$("name").value.trim(),birth=$("birth").value;
+  if(!store||!name||!birth)return fail("اكتب الاسم واختر تاريخ الميلاد.");
+  if(parse(birth)>todayUTC())return fail("تاريخ الميلاد لا يمكن أن يكون في المستقبل.");
+  $("add").disabled=true;
+  try{await store.put("k"+Date.now().toString(36),{name,birth});$("form").reset()}catch(x){fail("تعذّر الحفظ. حاول مرة أخرى.")}
+  $("add").disabled=false
+};
+S.forEach((s,i)=>$("pick").add(new Option(s[1],i)));
+const show=()=>{$("guide").textContent="";$("guide").append(guideEl(+$("pick").value))};
+$("pick").onchange=show;show();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+let day=todayUTC();setInterval(()=>{if(todayUTC()!==day){day=todayUTC();render()}},60000);
+boot();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+</script>
+</body>
+</html>
